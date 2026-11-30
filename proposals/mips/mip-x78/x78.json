@@ -1,0 +1,19 @@
+{
+    "8453": {
+        "markets": [
+            {
+                "collateralFactor": 0.42e18,
+                "irm": "",
+                "market": "MOONWELL_AERO",
+                "reserveFactor": -1
+            },
+            {
+                "collateralFactor": 0,
+                "irm": "",
+                "market": "MOONWELL_WELL",
+                "reserveFactor": -1
+            }
+        ],
+        "irModels": []
+    }
+}
