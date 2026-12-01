@@ -70,8 +70,9 @@ Proposals follow a lifecycle: `deploy()` → `afterDeploy()` → `build()` →
 
 1. Set `id: 0` in `proposals/mips/mips.json` for new entries
 2. Create folder in `proposals/mips/mip-{chain}{number}/`
-3. Add `.sh` (env vars: JSON_PATH, DESCRIPTION_PATH, PRIMARY_FORK_ID), `.json`,
-   `.md`
+3. Add `.sh` (env vars: JSON_PATH, DESCRIPTION_PATH, PRIMARY_FORK_ID; rewards
+   MIPs on `RewardsDistributionV2Template` export MIP_REWARDS_PATH instead of
+   JSON_PATH), `.json`, `.md`
 4. Use existing templates from `proposals/templates/` when applicable
 
 **Templates available:** MarketAdd (v1/v2/v3), MarketUpdate,
