@@ -8,12 +8,28 @@
         "descriptionUri": "ipfs://bafkreigwhngjudn3opuogsa4g4wqdahppkts7vfrk243oktlpbz6kj4w7i"
     },
     {
+        "envpath": "proposals/mips/mip-x76/x76.sh",
+        "governor": "MultichainGovernorV2",
+        "id": 197,
+        "path": "RewardsDistributionV2.sol/RewardsDistributionV2Template.json",
+        "proposalType": "HybridProposalV2",
+        "descriptionUri": "ipfs://bafkreibg7gca5gh3ivk63bolyvxkeb4hanqdpx2daznmaecrvmkpc7zf7u"
+    },
+    {
         "envpath": "proposals/mips/mip-x75/x75.sh",
         "governor": "MultichainGovernorV2",
         "id": 196,
         "path": "mip-x75.sol/mipx75.json",
         "proposalType": "HybridProposalV2",
         "descriptionUri": "ipfs://bafkreibjgmbmt22rorjj5makd6jqj2sxv56fdwowa6bgv2efukfeeecale"
+    },
+    {
+        "envpath": "proposals/mips/mip-x74/x74.sh",
+        "governor": "MultichainGovernorV2",
+        "id": 195,
+        "path": "mip-x74.sol/mipx74.json",
+        "proposalType": "HybridProposalV2",
+        "descriptionUri": "ipfs://bafkreicr4mebaygd6lhd4haceenlbx774lhx6suk7bvy4czpbtnpijj5fq"
     },
     {
         "envpath": "",
