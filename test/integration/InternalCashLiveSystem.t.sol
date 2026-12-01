@@ -27,6 +27,19 @@ contract InternalCashLiveSystemTest is PostProposalCheck {
         underlying.transfer(address(market), amount);
     }
 
+    /// @notice underlying held by a live market above internalCash. Anyone can
+    /// transfer straight to a market, so on a fork this is not always zero:
+    /// Base mUSDC has carried 0.01 USDC since 2026-11-13.
+    function _untrackedBalance(
+        MToken market,
+        IERC20 underlying
+    ) internal view returns (uint256) {
+        uint256 balance = underlying.balanceOf(address(market));
+        uint256 internalCash = MErc20Delegate(address(market)).internalCash();
+        assertGe(balance, internalCash, "balance below internalCash");
+        return balance - internalCash;
+    }
+
     function _assertDonationInert(string memory marketName) internal {
         MToken market = MToken(addresses.getAddress(marketName));
         IERC20 underlying = IERC20(MErc20(address(market)).underlying());
@@ -35,11 +48,12 @@ contract InternalCashLiveSystemTest is PostProposalCheck {
         uint256 cash = market.getCash();
         uint256 rate = market.exchangeRateStored();
         uint256 balance = underlying.balanceOf(address(market));
+        uint256 untracked = _untrackedBalance(market, underlying);
 
         assertEq(
             MErc20Delegate(address(market)).internalCash(),
-            balance,
-            "internalCash not synced at upgrade"
+            cash,
+            "getCash not tracking internalCash"
         );
 
         uint256 donation = cash + 1_000 * 10 ** 6;
@@ -49,13 +63,17 @@ contract InternalCashLiveSystemTest is PostProposalCheck {
         assertEq(market.exchangeRateStored(), rate, "donation moved rate");
         assertEq(underlying.balanceOf(address(market)), balance + donation);
 
-        /// admin can recover exactly the donation, nothing more
+        /// admin can recover exactly the untracked balance (the donation plus
+        /// whatever was already sitting in the live market), nothing more
         address admin = market.admin();
         uint256 adminBefore = underlying.balanceOf(admin);
         vm.prank(admin);
         MErc20Delegate(address(market))._sweepExcessCash();
-        assertEq(underlying.balanceOf(admin) - adminBefore, donation);
-        assertEq(underlying.balanceOf(address(market)), balance);
+        assertEq(
+            underlying.balanceOf(admin) - adminBefore,
+            donation + untracked
+        );
+        assertEq(underlying.balanceOf(address(market)), balance - untracked);
         assertEq(market.getCash(), cash);
     }
 
@@ -152,13 +170,17 @@ contract InternalCashLiveSystemTest is PostProposalCheck {
         assertEq(market.admin(), address(wrapper), "wrapper not admin");
 
         uint256 cash = market.getCash();
+        uint256 untracked = _untrackedBalance(market, weth);
         uint256 donation = 5 ether;
         _donate(market, donation);
 
         uint256 wrapperBefore = weth.balanceOf(address(wrapper));
         vm.prank(temporalGovernor);
         wrapper._sweepExcessCash();
-        assertEq(weth.balanceOf(address(wrapper)) - wrapperBefore, donation);
+        assertEq(
+            weth.balanceOf(address(wrapper)) - wrapperBefore,
+            donation + untracked
+        );
         assertEq(market.getCash(), cash, "sweep moved cash");
 
         address recipient = address(0xFEE);
@@ -187,6 +209,7 @@ contract InternalCashLiveSystemTest is PostProposalCheck {
         uint256 amount = (reserves < cash ? reserves : cash) / 2;
         assertGt(amount, 0, "no reserves to reduce");
 
+        uint256 untracked = _untrackedBalance(market, weth);
         uint256 wrapperBefore = weth.balanceOf(address(wrapper));
 
         vm.prank(addresses.getAddress("TEMPORAL_GOVERNOR"));
@@ -199,8 +222,8 @@ contract InternalCashLiveSystemTest is PostProposalCheck {
         );
         assertEq(market.getCash(), cash - amount, "getCash not reduced");
         assertEq(
-            MErc20Delegate(address(market)).internalCash(),
-            weth.balanceOf(address(market)),
+            _untrackedBalance(market, weth),
+            untracked,
             "internalCash drifted from WETH balance"
         );
         assertEq(
@@ -235,6 +258,7 @@ contract InternalCashLiveSystemTest is PostProposalCheck {
 
         market.accrueInterest();
         uint256 cashBefore = market.getCash();
+        uint256 untracked = _untrackedBalance(market, weth);
 
         deal(address(weth), user, amount);
         vm.startPrank(user);
@@ -257,8 +281,8 @@ contract InternalCashLiveSystemTest is PostProposalCheck {
             "redeem not tracked"
         );
         assertEq(
-            MErc20Delegate(address(market)).internalCash(),
-            weth.balanceOf(address(market)),
+            _untrackedBalance(market, weth),
+            untracked,
             "internalCash drifted from WETH balance"
         );
     }
