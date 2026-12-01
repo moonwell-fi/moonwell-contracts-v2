@@ -3,7 +3,7 @@
         "envpath": "proposals/mips/mip-x78/x78.sh",
         "governor": "MultichainGovernorV2",
         "id": 0,
-        "path": "MarketUpdateV2.sol/MarketUpdateV2Template.json",
+        "path": "mip-x78.sol/mipx78.json",
         "proposalType": "HybridProposalV2",
         "descriptionUri": "ipfs://bafkreicuhsh2e5bo5kd2zi5ecv67d6jq3as6xcgqbimceitb4dywt253by"
     },
