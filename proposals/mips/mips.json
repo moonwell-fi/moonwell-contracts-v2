@@ -2,7 +2,7 @@
     {
         "envpath": "proposals/mips/mip-x79/x79.sh",
         "governor": "MultichainGovernorV2",
-        "id": 0,
+        "id": 200,
         "path": "RewardsDistributionV2.sol/RewardsDistributionV2Template.json",
         "proposalType": "HybridProposalV2",
         "descriptionUri": "ipfs://bafkreihhyhggixlle46hl5jfgj5pf6wujlrrgynjbhqmx2y5ls5l6glani"
