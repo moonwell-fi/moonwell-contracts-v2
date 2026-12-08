@@ -4,7 +4,8 @@
         "governor": "MultichainGovernorV2",
         "id": 0,
         "path": "mip-x80.sol/mipx80.json",
-        "proposalType": "HybridProposalV2"
+        "proposalType": "HybridProposalV2",
+        "descriptionUri": "ipfs://bafkreig75kxwviou2yny6j7ijrmpl7atqqwsdtuses3nqeefkccmdpkkx4"
     },
     {
         "envpath": "proposals/mips/mip-x78/x78.sh",
