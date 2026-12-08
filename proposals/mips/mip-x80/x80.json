@@ -1,0 +1,44 @@
+{
+    "8453": {
+        "markets": [
+            {
+                "collateralFactor": 0.4e18,
+                "irm": "",
+                "market": "MOONWELL_AERO",
+                "reserveFactor": -1
+            },
+            {
+                "collateralFactor": -1,
+                "irm": "JUMP_RATE_IRM_BASE_FLAT_MIP_X55",
+                "market": "MOONWELL_WETH",
+                "reserveFactor": -1
+            }
+        ],
+        "irModels": [
+            {
+                "baseRatePerYear": 0.01e18,
+                "jumpMultiplierPerYear": 0,
+                "kink": 0,
+                "multiplierPerYear": 0,
+                "name": "JUMP_RATE_IRM_BASE_FLAT_MIP_X55"
+            }
+        ]
+    },
+    "10": {
+        "markets": [
+            {
+                "collateralFactor": 0,
+                "irm": "",
+                "market": "MOONWELL_OP",
+                "reserveFactor": -1
+            },
+            {
+                "collateralFactor": 0.75e18,
+                "irm": "",
+                "market": "MOONWELL_rETH",
+                "reserveFactor": -1
+            }
+        ],
+        "irModels": []
+    }
+}
