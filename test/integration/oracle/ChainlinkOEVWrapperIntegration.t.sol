@@ -652,6 +652,16 @@ contract ChainlinkOEVWrapperIntegrationTest is
             10 ** IERC20(MErc20(mTokenBorrowAddr).underlying()).decimals();
     }
 
+    /// @notice true when the redeemer's mToken balance is worth more underlying
+    ///         than the market holds in cash (e.g. Base MORPHO at ~100% utilization).
+    function _redeemerClaimExceedsCash(
+        address mToken
+    ) internal view returns (bool) {
+        uint256 claim = (MToken(mToken).balanceOf(address(redeemer)) *
+            MToken(mToken).exchangeRateStored()) / 1e18;
+        return claim > MToken(mToken).getCash();
+    }
+
     /// @notice true when a collateral market's CF rounds to 0 bps. Synthetic
     ///         positions borrow CF * 70% of the collateral value, so a market
     ///         being wound down to CF 0 (e.g. MIP-X69 OP cbETH/WBTC, Base
@@ -1492,19 +1502,16 @@ contract ChainlinkOEVWrapperIntegrationTest is
                 "Redeemer mToken balance should match protocol fee from event"
             );
 
-            // Get reserves before redemption
-            uint256 reservesBeforeRedemption = mTokenCollateral.totalReserves();
-
-            // Redeem protocol fees and add to reserves
-            _redeemAndVerifyProtocolFees(mTokenCollateralAddr);
-
-            // Get reserves after redemption
-            uint256 reservesAfterRedemption = mTokenCollateral.totalReserves();
-
-            // Calculate how much underlying was added to reserves
-            state.protocolFeeRedeemed =
-                reservesAfterRedemption -
-                reservesBeforeRedemption;
+            // A fully-utilized collateral market cannot pay out the redeemer's
+            // claim (redeem returns 14); skip the redemption step there.
+            if (!_redeemerClaimExceedsCash(mTokenCollateralAddr)) {
+                uint256 reservesBeforeRedemption = mTokenCollateral
+                    .totalReserves();
+                _redeemAndVerifyProtocolFees(mTokenCollateralAddr);
+                state.protocolFeeRedeemed =
+                    mTokenCollateral.totalReserves() -
+                    reservesBeforeRedemption;
+            }
         } else {
             // When protocolFee is 0, redeemer should not receive any mTokens
             assertEq(
