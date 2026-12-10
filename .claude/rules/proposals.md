@@ -6,9 +6,9 @@
 - Each proposal folder needs: `.sh`, `.json`, `.md` files. Exception:
   `.sol`-driven HybridProposalV2 proposals (e.g. mip-x64, mip-e01, mip-x73) have
   only `.sol` + `.md`, and their `mips.json` entry uses `envpath: ""`
-- Shell scripts set: `JSON_PATH`, `DESCRIPTION_PATH`, `PRIMARY_FORK_ID`.
-  Rewards MIPs (`RewardsDistributionV2Template`) export `MIP_REWARDS_PATH`
-  instead of `JSON_PATH`; the template reads only that name
+- Shell scripts set: `JSON_PATH`, `DESCRIPTION_PATH`, `PRIMARY_FORK_ID`. Rewards
+  MIPs (`RewardsDistributionV2Template`) export `MIP_REWARDS_PATH` instead of
+  `JSON_PATH`; the template reads only that name
 - Use templates from `proposals/templates/` when applicable (MarketAdd,
   MarketUpdate, RewardsDistribution)
 - Proposal lifecycle: `deploy()` → `afterDeploy()` → `build()` → `simulate()` →

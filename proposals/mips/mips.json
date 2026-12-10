@@ -1,5 +1,13 @@
 [
     {
+        "envpath": "proposals/mips/mip-x80/x80.sh",
+        "governor": "MultichainGovernorV2",
+        "id": 201,
+        "path": "mip-x80.sol/mipx80.json",
+        "proposalType": "HybridProposalV2",
+        "descriptionUri": "ipfs://bafkreig75kxwviou2yny6j7ijrmpl7atqqwsdtuses3nqeefkccmdpkkx4"
+    },
+    {
         "envpath": "proposals/mips/mip-x79/x79.sh",
         "governor": "MultichainGovernorV2",
         "id": 200,

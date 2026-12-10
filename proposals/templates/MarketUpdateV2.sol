@@ -376,7 +376,9 @@ contract MarketUpdateV2Template is
         }
     }
 
-    /// @notice every market in the proposal JSON changes risk parameters
+    /// @notice every market in the proposal JSON changes risk parameters;
+    /// _setReserveFactor and _setInterestRateModel accrue interest first, so
+    /// those markets' accounting moves too
     function expectedMarketStateChanges(
         Addresses addresses
     )
@@ -401,7 +403,8 @@ contract MarketUpdateV2Template is
                     chainId: chainId,
                     target: addresses.getAddress(updates[j].market, chainId),
                     riskParameters: true,
-                    accounting: false
+                    accounting: updates[j].reserveFactor != -1 ||
+                        bytes(updates[j].jrm).length != 0
                 });
             }
         }
