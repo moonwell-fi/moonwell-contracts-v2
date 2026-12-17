@@ -11,6 +11,8 @@ import {EIP20Interface} from "@protocol/EIP20Interface.sol";
 import {MockERC20Decimals} from "@test/mock/MockERC20Decimals.sol";
 import {IOEVWrapperFeed} from "@protocol/oracles/IOEVWrapperFeed.sol";
 import {IERC20} from "@openzeppelin-contracts/contracts/token/ERC20/IERC20.sol";
+import {Comptroller} from "@protocol/Comptroller.sol";
+import {MToken} from "@protocol/MToken.sol";
 
 contract ChainlinkOEVWrapperUnitTest is Test {
     address public owner = address(0x1);
@@ -31,6 +33,7 @@ contract ChainlinkOEVWrapperUnitTest is Test {
     MockMToken mTokenCollateral;
     MockChainlinkOracle mockChainlinkOracle;
     ChainlinkOEVWrapperHarness harness;
+    Comptroller comptroller;
 
     // Events mirrored for expectEmit
     event LiquidatorFeeBpsChanged(
@@ -48,6 +51,8 @@ contract ChainlinkOEVWrapperUnitTest is Test {
     );
 
     function setUp() public {
+        comptroller = new Comptroller();
+
         token6 = new MockERC20Decimals("Token6", "T6", 6);
         token18 = new MockERC20Decimals("Token18", "T18", 18);
         token24 = new MockERC20Decimals("Token24", "T24", 24);
@@ -65,7 +70,8 @@ contract ChainlinkOEVWrapperUnitTest is Test {
             address(1),
             500,
             3600,
-            10
+            10,
+            address(comptroller)
         );
     }
 
@@ -91,6 +97,18 @@ contract ChainlinkOEVWrapperUnitTest is Test {
         );
     }
 
+    /// @notice List a market on the real Comptroller (mocks isMToken() when the market has no code).
+    function _listMarket(address market) internal {
+        if (market.code.length == 0) {
+            vm.mockCall(
+                market,
+                abi.encodeWithSignature("isMToken()"),
+                abi.encode(true)
+            );
+        }
+        assertEq(comptroller._supportMarket(MToken(market)), 0, "list market");
+    }
+
     function _deploy(
         address feed
     ) internal returns (ChainlinkOEVWrapper wrapper) {
@@ -101,7 +119,8 @@ contract ChainlinkOEVWrapperUnitTest is Test {
             feeRecipient,
             defaultFeeBps,
             defaultMaxRoundDelay,
-            defaultMaxDecrements
+            defaultMaxDecrements,
+            address(comptroller)
         );
     }
 
@@ -120,7 +139,8 @@ contract ChainlinkOEVWrapperUnitTest is Test {
                 address(1), // feeRecipient
                 5000, // liquidatorFeeBps (50%)
                 3600, // maxRoundDelay
-                10 // maxDecrements
+                10, // maxDecrements
+                address(comptroller)
             );
     }
 
@@ -141,7 +161,8 @@ contract ChainlinkOEVWrapperUnitTest is Test {
             feeRecipient,
             defaultFeeBps,
             defaultMaxRoundDelay,
-            defaultMaxDecrements
+            defaultMaxDecrements,
+            address(comptroller)
         );
     }
 
@@ -515,7 +536,8 @@ contract ChainlinkOEVWrapperUnitTest is Test {
             address(1), // feeRecipient
             5000, // liquidatorFeeBps
             3600, // maxRoundDelay
-            10 // maxDecrements
+            10, // maxDecrements
+            address(comptroller)
         );
 
         MockERC20Decimals token = new MockERC20Decimals(
@@ -1274,11 +1296,14 @@ contract ChainlinkOEVWrapperUnitTest is Test {
             feeRecipient,
             defaultFeeBps,
             defaultMaxRoundDelay,
-            defaultMaxDecrements
+            defaultMaxDecrements,
+            address(comptroller)
         );
 
         address mockMTokenCollateral = address(0x2222);
         address mockMTokenLoan = address(0x3333);
+        _listMarket(mockMTokenCollateral);
+        _listMarket(mockMTokenLoan);
 
         address mockUnderlyingCollateral = address(0x4444);
         address mockUnderlyingLoan = address(0x5555);
@@ -1424,7 +1449,8 @@ contract ChainlinkOEVWrapperUnitTest is Test {
             feeRecipient,
             defaultFeeBps,
             defaultMaxRoundDelay,
-            defaultMaxDecrements
+            defaultMaxDecrements,
+            address(comptroller)
         );
 
         assertEq(wrapper.cachedRoundId(), 1, "constructor caches round 1");
@@ -1461,6 +1487,8 @@ contract ChainlinkOEVWrapperUnitTest is Test {
             1e18
         );
         mTokenLoan.setCollateralToSeize(address(collateralMarket), 2e6);
+        _listMarket(address(collateralMarket));
+        _listMarket(address(mTokenLoan));
         // Record the price the wrapper exposes DURING its own liquidation.
         mTokenLoan.setPriceObserver(address(wrapper));
 
@@ -1516,6 +1544,178 @@ contract ChainlinkOEVWrapperUnitTest is Test {
             100e8,
             "fresh round must be re-locked for ordinary consumers"
         );
+    }
+
+    function testConstructorRevertsOnZeroComptroller() public {
+        MockChainlinkOracle mockFeed = new MockChainlinkOracle(100e8, 8);
+        mockFeed.set(1, 100e8, 1, 1, 1);
+
+        vm.expectRevert(
+            bytes("ChainlinkOEVWrapper: comptroller cannot be zero address")
+        );
+        new ChainlinkOEVWrapper(
+            address(mockFeed),
+            owner,
+            chainlinkOracle,
+            feeRecipient,
+            defaultFeeBps,
+            defaultMaxRoundDelay,
+            defaultMaxDecrements,
+            address(0)
+        );
+    }
+
+    function testConstructorStoresComptroller() public {
+        MockChainlinkOracle mockFeed = new MockChainlinkOracle(100e8, 8);
+        mockFeed.set(1, 100e8, 1, 1, 1);
+        assertEq(
+            address(_deploy(address(mockFeed)).comptroller()),
+            address(comptroller)
+        );
+    }
+
+    /// @dev WETH wrapper with a fresh round pending, plus attacker-deployable fake markets on a fake "WETH" token.
+    function _fakeMarketFixture()
+        internal
+        returns (
+            ChainlinkOEVWrapper wrapper,
+            MockLiquidationMToken fakeCollateral,
+            MockLiquidationMToken fakeLoan
+        )
+    {
+        vm.warp(1_000);
+        MockRoundFeed wethFeed = new MockRoundFeed(8);
+        wethFeed.setRound(1, 3_000e8, 900, 1);
+        wethFeed.setLatestRound(1);
+
+        address registry = address(0x1111);
+        wrapper = new ChainlinkOEVWrapper(
+            address(wethFeed),
+            owner,
+            registry,
+            feeRecipient,
+            defaultFeeBps,
+            defaultMaxRoundDelay,
+            defaultMaxDecrements,
+            address(comptroller)
+        );
+        // The wrapper is the registered feed for the real "WETH" symbol.
+        vm.mockCall(
+            registry,
+            abi.encodeWithSignature("getFeed(string)", "WETH"),
+            abi.encode(address(wrapper))
+        );
+
+        // Loan price feed for the attacker's fake loan token.
+        address fakeLoanFeed = address(new MockAggregatorV3(8, 1e8));
+        vm.mockCall(
+            registry,
+            abi.encodeWithSignature("getFeed(string)", "FAKE"),
+            abi.encode(fakeLoanFeed)
+        );
+
+        // Fresh round the wrapper is still hiding.
+        wethFeed.setRound(2, 2_500e8, block.timestamp, 2);
+        wethFeed.setLatestRound(2);
+
+        // Attacker-deployed: fake token with a colliding symbol and fake markets.
+        MockERC20Decimals fakeWeth = new MockERC20Decimals(
+            "Fake Wrapped Ether",
+            "WETH",
+            18
+        );
+        MockERC20Decimals fakeLoanToken = new MockERC20Decimals(
+            "Fake Loan",
+            "FAKE",
+            18
+        );
+        fakeCollateral = new MockLiquidationMToken(address(fakeWeth), 1e18);
+        fakeLoan = new MockLiquidationMToken(address(fakeLoanToken), 1e18);
+        fakeLoan.setCollateralToSeize(address(fakeCollateral), 1e18);
+        fakeLoan.setPriceObserver(address(wrapper));
+
+        fakeLoanToken.mint(address(this), 1e18);
+        fakeLoanToken.approve(address(wrapper), 1e18);
+    }
+
+    /// @notice Report submission-zqu28t8m: unlisted markets with a colliding collateral symbol cannot open the fresh-round window.
+    function testFakeMarketsWithCollidingSymbolRevert() public {
+        (
+            ChainlinkOEVWrapper wrapper,
+            MockLiquidationMToken fakeCollateral,
+            MockLiquidationMToken fakeLoan
+        ) = _fakeMarketFixture();
+        uint256 cachedBefore = wrapper.cachedRoundId();
+
+        vm.expectRevert(bytes("ChainlinkOEVWrapper: market not listed"));
+        wrapper.updatePriceEarlyAndLiquidate(
+            address(0xB0B),
+            1e18,
+            address(fakeCollateral),
+            address(fakeLoan)
+        );
+
+        assertEq(cachedBefore, 1, "fixture caches round 1");
+        assertEq(wrapper.cachedRoundId(), cachedBefore, "cachedRoundId moved");
+        assertEq(fakeCollateral.balanceOf(feeRecipient), 0);
+    }
+
+    /// @notice Listed collateral with an unlisted loan market still reverts.
+    function testOnlyCollateralListedReverts() public {
+        (
+            ChainlinkOEVWrapper wrapper,
+            MockLiquidationMToken fakeCollateral,
+            MockLiquidationMToken fakeLoan
+        ) = _fakeMarketFixture();
+        _listMarket(address(fakeCollateral));
+
+        vm.expectRevert(bytes("ChainlinkOEVWrapper: market not listed"));
+        wrapper.updatePriceEarlyAndLiquidate(
+            address(0xB0B),
+            1e18,
+            address(fakeCollateral),
+            address(fakeLoan)
+        );
+        assertEq(wrapper.cachedRoundId(), 1);
+    }
+
+    /// @notice Listed loan market with an unlisted collateral market still reverts.
+    function testOnlyLoanListedReverts() public {
+        (
+            ChainlinkOEVWrapper wrapper,
+            MockLiquidationMToken fakeCollateral,
+            MockLiquidationMToken fakeLoan
+        ) = _fakeMarketFixture();
+        _listMarket(address(fakeLoan));
+
+        vm.expectRevert(bytes("ChainlinkOEVWrapper: market not listed"));
+        wrapper.updatePriceEarlyAndLiquidate(
+            address(0xB0B),
+            1e18,
+            address(fakeCollateral),
+            address(fakeLoan)
+        );
+        assertEq(wrapper.cachedRoundId(), 1);
+    }
+
+    /// @notice Non-vacuity control: the same fixture liquidates once both markets are listed, so the listing check is what blocks it.
+    function testFixtureLiquidatesWhenBothListed() public {
+        (
+            ChainlinkOEVWrapper wrapper,
+            MockLiquidationMToken fakeCollateral,
+            MockLiquidationMToken fakeLoan
+        ) = _fakeMarketFixture();
+        _listMarket(address(fakeCollateral));
+        _listMarket(address(fakeLoan));
+
+        wrapper.updatePriceEarlyAndLiquidate(
+            address(0xB0B),
+            1e18,
+            address(fakeCollateral),
+            address(fakeLoan)
+        );
+        assertEq(fakeLoan.observedPrice(), 2_500e8, "fresh round seen");
+        assertEq(wrapper.cachedRoundId(), 1, "re-locked after call");
     }
 }
 
@@ -1577,7 +1777,8 @@ contract ChainlinkOEVWrapperHarness is ChainlinkOEVWrapper {
         address _feeRecipient,
         uint16 _liquidatorFeeBps,
         uint256 _maxRoundDelay,
-        uint256 _maxDecrements
+        uint256 _maxDecrements,
+        address _comptroller
     )
         ChainlinkOEVWrapper(
             _priceFeed,
@@ -1586,7 +1787,8 @@ contract ChainlinkOEVWrapperHarness is ChainlinkOEVWrapper {
             _feeRecipient,
             _liquidatorFeeBps,
             _maxRoundDelay,
-            _maxDecrements
+            _maxDecrements,
+            _comptroller
         )
     {}
 
@@ -1730,6 +1932,7 @@ contract MockRoundFeed is AggregatorV3Interface {
 
 /// @notice mToken mock whose liquidateBorrow() pulls the repay and credits configured collateral; also acts as the collateral market.
 contract MockLiquidationMToken {
+    bool public constant isMToken = true;
     address public underlying;
     uint256 private _exchangeRate;
     mapping(address => uint256) public balanceOf;

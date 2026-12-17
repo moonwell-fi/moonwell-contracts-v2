@@ -192,7 +192,8 @@ contract mipx72 is HybridProposalV2, ChainlinkOracleConfigs {
                 old.feeRecipient(),
                 old.liquidatorFeeBps(),
                 old.maxRoundDelay(),
-                old.maxDecrements()
+                old.maxDecrements(),
+                addresses.getAddress("UNITROLLER")
             );
 
             addresses.addAddress(deprecatedName, oldWrapper);

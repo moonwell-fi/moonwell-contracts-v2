@@ -70,7 +70,8 @@ contract MarketAddV3 is MarketAddV2 {
                         addresses.getAddress("OEV_PROTOCOL_FEE_REDEEMER"),
                         config.feeMultiplier,
                         config.maxRoundDelay,
-                        config.maxDecrements
+                        config.maxDecrements,
+                        addresses.getAddress("UNITROLLER")
                     );
 
                     vm.stopBroadcast();
