@@ -174,6 +174,11 @@ contract MarketAddV3 is MarketAddV2 {
                     config.maxDecrements,
                     "OEV wrapper maxDecrements mismatch"
                 );
+                assertEq(
+                    address(wrapper.comptroller()),
+                    addresses.getAddress("UNITROLLER"),
+                    "OEV wrapper comptroller must be the UNITROLLER proxy"
+                );
                 assertGt(
                     wrapper.cachedRoundId(),
                     0,
