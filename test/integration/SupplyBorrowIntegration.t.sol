@@ -941,6 +941,9 @@ contract SupplyBorrowLiveSystem is Test, PostProposalCheck {
     function testMintWithRouter() public {
         WETH9 weth = WETH9(addresses.getAddress("WETH"));
         MErc20 mToken = MErc20(addresses.getAddress("MOONWELL_WETH"));
+        /// near-zero cash makes the 0.1% relative check below meaningless
+        /// against wei-level redeem rounding; 1 ETH puts it far above that
+        marketBase.ensureWethMarketCash(mToken, 1 ether);
         uint256 startingMTokenWethBalance = weth.balanceOf(address(mToken));
 
         uint256 mintAmount = marketBase.getMaxSupplyAmount(mToken);

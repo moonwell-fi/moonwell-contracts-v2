@@ -2,7 +2,9 @@
 pragma solidity 0.8.19;
 
 import {Test} from "@forge-std/Test.sol";
+import {MErc20} from "@protocol/MErc20.sol";
 import {MToken} from "@protocol/MToken.sol";
+import {WETH9} from "@protocol/router/IWETH.sol";
 import {Comptroller} from "@protocol/Comptroller.sol";
 import {ExponentialNoError} from "@protocol/ExponentialNoError.sol";
 import {AllChainAddresses as Addresses} from "@proposals/Addresses.sol";
@@ -135,5 +137,28 @@ contract MarketBase is ExponentialNoError, Test {
             comptroller._setMarketBorrowCaps(mTokens, newBorrowCaps);
             vm.stopPrank();
         }
+    }
+
+    /// @notice Tops up a fully utilized WETH-like market via a separate
+    /// supplier mint (not a donation, so the exchange rate is unchanged).
+    /// No-op when the market already holds `minCash`.
+    function ensureWethMarketCash(MErc20 mToken, uint256 minCash) external {
+        uint256 cash = mToken.getCash();
+        if (cash >= minCash) return;
+
+        uint256 amount = minCash - cash;
+        require(
+            amount <= getMaxSupplyAmount(mToken),
+            "liquidity top-up exceeds supply cap headroom"
+        );
+
+        WETH9 weth = WETH9(mToken.underlying());
+        address supplier = makeAddr("wethLiquiditySupplier");
+        vm.deal(supplier, amount);
+        vm.startPrank(supplier);
+        weth.deposit{value: amount}();
+        weth.approve(address(mToken), amount);
+        require(mToken.mint(amount) == 0, "liquidity supplier mint failed");
+        vm.stopPrank();
     }
 }
