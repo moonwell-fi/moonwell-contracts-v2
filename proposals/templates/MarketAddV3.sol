@@ -70,7 +70,8 @@ contract MarketAddV3 is MarketAddV2 {
                         addresses.getAddress("OEV_PROTOCOL_FEE_REDEEMER"),
                         config.feeMultiplier,
                         config.maxRoundDelay,
-                        config.maxDecrements
+                        config.maxDecrements,
+                        addresses.getAddress("UNITROLLER")
                     );
 
                     vm.stopBroadcast();
@@ -172,6 +173,11 @@ contract MarketAddV3 is MarketAddV2 {
                     wrapper.maxDecrements(),
                     config.maxDecrements,
                     "OEV wrapper maxDecrements mismatch"
+                );
+                assertEq(
+                    address(wrapper.comptroller()),
+                    addresses.getAddress("UNITROLLER"),
+                    "OEV wrapper comptroller must be the UNITROLLER proxy"
                 );
                 assertGt(
                     wrapper.cachedRoundId(),
