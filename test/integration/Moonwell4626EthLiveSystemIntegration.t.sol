@@ -225,6 +225,18 @@ contract ERC4626EthLiveIntegrationTest is Configs {
     function testRedeemEthFromEth4626Vault(uint256 amount) public {
         amount = _bound(amount, 1e18, 1_000e18);
 
+        // A fully borrowed market needs cash beyond our deposit to pay interest.
+        // Supply directly to the market without minting extra vault shares.
+        MErc20 market = ethVault.mToken();
+        uint256 buffer = amount / 20; // 10,000 seconds at the 0.0005% rate cap
+        if (market.getCash() < buffer) {
+            _raiseSupplyCapIfNeeded(address(market), amount + buffer);
+            vm.deal(address(this), buffer);
+            weth.deposit{value: buffer}();
+            weth.approve(address(market), buffer);
+            assertEq(market.mint(buffer), 0, "WETH supply failed");
+        }
+
         _innerMintTest(amount);
 
         vm.roll(block.number + 1000);
