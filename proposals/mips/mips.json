@@ -1,5 +1,12 @@
 [
     {
+        "envpath": "proposals/mips/mip-x81/x81.sh",
+        "governor": "MultichainGovernorV2",
+        "id": 0,
+        "path": "MarketUpdateV2.sol/MarketUpdateV2Template.json",
+        "proposalType": "HybridProposalV2"
+    },
+    {
         "envpath": "proposals/mips/mip-x80/x80.sh",
         "governor": "MultichainGovernorV2",
         "id": 201,
