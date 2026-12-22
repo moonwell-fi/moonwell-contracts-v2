@@ -4,7 +4,8 @@
         "governor": "MultichainGovernorV2",
         "id": 0,
         "path": "MarketUpdateV2.sol/MarketUpdateV2Template.json",
-        "proposalType": "HybridProposalV2"
+        "proposalType": "HybridProposalV2",
+        "descriptionUri": "ipfs://bafkreicv3gctfyu4m6m2yejfy6sv26olsv5ohlubkmy4sdbri62ul6xsbe"
     },
     {
         "envpath": "proposals/mips/mip-x80/x80.sh",
