@@ -224,6 +224,12 @@ contract ERC4626EthLiveIntegrationTest is Configs {
 
     function testRedeemEthFromEth4626Vault(uint256 amount) public {
         amount = _bound(amount, 1e18, 1_000e18);
+        /// redeem pays the 10_000s of accrued interest out of market cash:
+        /// ~0.003 ETH on 1_000 ETH at Base's ~2.9e-10/s rate, far below 1 ETH
+        marketBase.ensureWethMarketCash(
+            MErc20(addresses.getAddress("MOONWELL_WETH")),
+            1 ether
+        );
 
         // A fully borrowed market needs cash beyond our deposit to pay interest.
         // Supply directly to the market without minting extra vault shares.

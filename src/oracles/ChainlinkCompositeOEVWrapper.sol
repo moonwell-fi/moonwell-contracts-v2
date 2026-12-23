@@ -9,6 +9,7 @@ import {AggregatorV3Interface} from "./AggregatorV3Interface.sol";
 import {MErc20Storage, MTokenInterface, MErc20Interface} from "../MTokenInterfaces.sol";
 import {EIP20Interface} from "../EIP20Interface.sol";
 import {IChainlinkOracle} from "../interfaces/IChainlinkOracle.sol";
+import {Comptroller} from "../Comptroller.sol";
 
 /**
  * @title ChainlinkCompositeOEVWrapper
@@ -41,6 +42,9 @@ contract ChainlinkCompositeOEVWrapper is
 
     /// @notice The ChainlinkOracle contract
     IChainlinkOracle public immutable chainlinkOracle;
+
+    /// @notice The Comptroller whose listed markets may be liquidated through this wrapper
+    Comptroller public immutable comptroller;
 
     /// @notice The composite oracle to read prices from (ChainlinkCompositeOracle or BoundedCompositeOracle)
     AggregatorV3Interface public compositeOracle;
@@ -114,6 +118,7 @@ contract ChainlinkCompositeOEVWrapper is
      * @param _feeRecipient Address that will receive the OEV fees
      * @param _liquidatorFeeBps The liquidator fee BPS for the OEV fees
      * @param _maxRoundDelay The max round delay in seconds
+     * @param _comptroller The Comptroller (Unitroller proxy) that must list both liquidation markets
      */
     constructor(
         address _compositeOracle,
@@ -122,7 +127,8 @@ contract ChainlinkCompositeOEVWrapper is
         address _chainlinkOracle,
         address _feeRecipient,
         uint16 _liquidatorFeeBps,
-        uint256 _maxRoundDelay
+        uint256 _maxRoundDelay,
+        address _comptroller
     ) {
         require(
             _compositeOracle != address(0),
@@ -152,6 +158,10 @@ contract ChainlinkCompositeOEVWrapper is
             _feeRecipient != address(0),
             "ChainlinkCompositeOEVWrapper: fee recipient cannot be zero address"
         );
+        require(
+            _comptroller != address(0),
+            "ChainlinkCompositeOEVWrapper: comptroller cannot be zero address"
+        );
 
         compositeOracle = AggregatorV3Interface(_compositeOracle);
         baseFeed = AggregatorV3Interface(_baseFeed);
@@ -159,6 +169,7 @@ contract ChainlinkCompositeOEVWrapper is
         maxRoundDelay = _maxRoundDelay;
         chainlinkOracle = IChainlinkOracle(_chainlinkOracle);
         feeRecipient = _feeRecipient;
+        comptroller = Comptroller(_comptroller);
 
         // Initialize cache with current composite price and base feed round
         (
@@ -435,6 +446,16 @@ contract ChainlinkCompositeOEVWrapper is
             mTokenLoan != address(0),
             "ChainlinkCompositeOEVWrapper: mToken loan cannot be zero address"
         );
+
+        // only Comptroller-listed markets: caller-supplied mTokens must not run code inside the unlock window
+        {
+            (bool isListedCollateral, ) = comptroller.markets(mTokenCollateral);
+            (bool isListedLoan, ) = comptroller.markets(mTokenLoan);
+            require(
+                isListedCollateral && isListedLoan,
+                "ChainlinkCompositeOEVWrapper: market not listed"
+            );
+        }
 
         // get the loan underlying token
         EIP20Interface underlyingLoan = EIP20Interface(

@@ -2431,8 +2431,16 @@ contract MultichainProposalIntegrationV2 is
         baseVoteCollection.castVote(proposalId, Constants.VOTE_VALUE_YES);
 
         // Warp past voting period on Base (emitVotes requires votingEndTime < block.timestamp)
-        (, , uint256 votingEndTime, , , , , ) = baseVoteCollection
-            .proposalInformation(proposalId);
+        (
+            ,
+            ,
+            uint256 votingEndTime,
+            uint256 crossChainVoteCollectionEndTimestamp,
+            ,
+            ,
+            ,
+
+        ) = baseVoteCollection.proposalInformation(proposalId);
         vm.warp(votingEndTime + 1);
 
         // Change senderChainId to Base (votes are coming FROM Base)
@@ -2481,8 +2489,9 @@ contract MultichainProposalIntegrationV2 is
             "forVotes should be 110M"
         );
 
-        // Warp past cross-chain collection period
-        vm.warp(block.timestamp + CROSS_CHAIN_VOTE_COLLECTION_PERIOD + 1);
+        // Warp past the absolute collection deadline: block.timestamp after
+        // selectFork is the fork's own clock, not the Base-side warp above.
+        vm.warp(crossChainVoteCollectionEndTimestamp + 1);
 
         // Now quorum is met (110M > 100M) and forVotes > againstVotes → Succeeded
         assertEq(
