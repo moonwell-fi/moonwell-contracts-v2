@@ -2,11 +2,11 @@
     "mcpServers": {
         "context7": {
             "command": "npx",
-            "args": ["-y", "@upstash/context7-mcp@latest"]
+            "args": ["-y", "@upstash/context7-mcp@4.9.21"]
         },
         "evm-rpc": {
             "command": "npx",
-            "args": ["-y", "@mcpdotdirect/evm-mcp-server"],
+            "args": ["-y", "@mcpdotdirect/evm-mcp-server@3.1.0"],
             "env": {
                 "ETHEREUM_RPC_URL": "${ETH_RPC_URL}",
                 "BASE_RPC_URL": "${BASE_RPC_URL}",
